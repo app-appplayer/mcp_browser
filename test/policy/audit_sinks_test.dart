@@ -1,4 +1,4 @@
-/// TEST — MOD-POL-002 AuditSink 구현체.
+/// TEST — MOD-POL-002 AuditSink implementations.
 ///
 /// Covers IT-030 (KvAuditSink round-trip) and IT-031 (FileAuditSink rotation).
 library;

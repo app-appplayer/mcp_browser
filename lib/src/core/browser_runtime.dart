@@ -41,7 +41,11 @@ class BrowserRuntime {
   final ContextRegistry contexts;
   final BrowserPolicyPort policy;
   final BrowserAuditPort audit;
-  final AuthProfileStore? authStore;
+  // Port (not the concrete `AuthProfileStore`) so a host can inject its own
+  // backing — e.g. an appplayer_secure-sealed store. The concrete
+  // `AuthProfileStore` implements this port, so existing callers are
+  // unaffected; only `.get(...)` is used here.
+  final BrowserAuthProfilePort? authStore;
   final ExtractionRegistry? extractions;
   final BrowserDownloadPort? downloads;
   final SearchRouter? search;

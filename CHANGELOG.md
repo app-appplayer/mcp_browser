@@ -1,3 +1,9 @@
+## [0.1.2] - 2026-06-18 - authStore port widening
+
+### Changed
+- `BrowserRuntime.authStore` widened from the concrete `AuthProfileStore?` to the `BrowserAuthProfilePort?` interface, so a host can inject its own backing store (e.g. an `appplayer_secure`-sealed profile store). Additive — `AuthProfileStore` implements `BrowserAuthProfilePort`, so existing callers are unaffected.
+- `mcp_bundle` caret bumped `^0.4.0` -> `^0.4.3` (latest published; internal-dependency freshness).
+
 ## [0.1.1] - 2026-05-23 - mcp_bundle 0.4.0 cascade
 
 ### Changed (cascade)
