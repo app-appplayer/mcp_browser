@@ -167,11 +167,34 @@ class AuthProfileStore implements BrowserAuthProfilePort {
 // applyProfileTo — bridges Store to a live engine/context.
 // ---------------------------------------------------------------------------
 
+/// Which parts of a profile [applyProfileTo] seeds.
+///
+/// Cookies and extra headers are origin-independent (set via the CDP
+/// lifecycle port), so they can be applied *before* navigating. localStorage /
+/// sessionStorage / indexedDb are origin-scoped and are seeded by running JS
+/// in the document — attempting that on `about:blank` (i.e. before the target
+/// origin is loaded) throws a `SecurityError`. Callers therefore apply
+/// [cookiesAndHeaders] before navigate and [storage] after navigate.
+enum AuthApplyPhase {
+  /// Cookies + extra headers only (safe before navigation).
+  cookiesAndHeaders,
+
+  /// localStorage / sessionStorage / indexedDb only (requires the origin
+  /// document to be loaded).
+  storage,
+
+  /// Both phases (default — for callers that already apply after navigation).
+  all,
+}
+
 /// Apply [profile] to [handle] using [engine] + [contextPort].
 ///
 /// 1. Cookies + extra headers go through the lifecycle port.
 /// 2. localStorage / sessionStorage / indexedDb entries are seeded by
 ///    issuing `evalJs` actions against the engine.
+///
+/// [phase] selects which of the two to apply — see [AuthApplyPhase]. The
+/// storage phase must run against the loaded origin, not `about:blank`.
 ///
 /// Throws [AuthInjectionFailedError] when the engine reports failure.
 Future<void> applyProfileTo({
@@ -179,9 +202,13 @@ Future<void> applyProfileTo({
   required BrowserAuthProfile profile,
   required BrowserEnginePort engine,
   required BrowserContextPort contextPort,
+  AuthApplyPhase phase = AuthApplyPhase.all,
 }) async {
-  await contextPort.setCookies(handle, profile.cookies);
-  await contextPort.setExtraHeaders(handle, profile.headers);
+  if (phase == AuthApplyPhase.cookiesAndHeaders || phase == AuthApplyPhase.all) {
+    await contextPort.setCookies(handle, profile.cookies);
+    await contextPort.setExtraHeaders(handle, profile.headers);
+  }
+  if (phase == AuthApplyPhase.cookiesAndHeaders) return;
 
   Future<void> exec(String expression) async {
     final result = await engine.execute(handle, BrowserAction.evalJs(expression));

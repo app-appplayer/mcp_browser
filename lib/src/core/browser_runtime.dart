@@ -283,12 +283,19 @@ class BrowserRuntime {
     }
     final engine = engines.resolve(handle.engineId);
     final contextPort = engines.resolveContextPort(handle.engineId);
+    final phaseName = action.params['phase'] as String?;
+    final phase = switch (phaseName) {
+      'cookiesAndHeaders' || 'cookies' => AuthApplyPhase.cookiesAndHeaders,
+      'storage' => AuthApplyPhase.storage,
+      _ => AuthApplyPhase.all,
+    };
     try {
       await applyProfileTo(
         handle: handle,
         profile: profile,
         engine: engine,
         contextPort: contextPort,
+        phase: phase,
       );
     } on AuthInjectionFailedError catch (e) {
       return BrowserActionResult(

@@ -127,6 +127,27 @@ class BrowserOperations {
 
   // -------------------------------------------------------------------------
 
+  /// Apply an actor's sealed session to [contextId] in the given [phase].
+  ///
+  /// Auth injection is split around navigation: cookies + headers are
+  /// origin-independent and must be applied *before* navigate (so the request
+  /// carries them), while localStorage / sessionStorage / indexedDb are
+  /// origin-scoped and must be seeded *after* the origin document has loaded
+  /// (seeding on `about:blank` throws a SecurityError → E4002).
+  Future<void> _applyAuth(
+    String contextId,
+    String actor, {
+    required String phase,
+  }) {
+    return runtime.execute(
+      contextId,
+      BrowserAction(
+        kind: BrowserActionKind.setAuth,
+        params: <String, dynamic>{'profileId': actor, 'phase': phase},
+      ),
+    );
+  }
+
   Future<Map<String, dynamic>> _pageView(Map<String, dynamic> args) async {
     final actor = args['actor'] as String?;
     final path = args['path'] as String?;
@@ -145,18 +166,15 @@ class BrowserOperations {
     ));
     try {
       if (actor != null) {
-        await runtime.execute(
-          handle.contextId,
-          BrowserAction(
-            kind: BrowserActionKind.setAuth,
-            params: <String, dynamic>{'profileId': actor},
-          ),
-        );
+        await _applyAuth(handle.contextId, actor, phase: 'cookies');
       }
       await runtime.execute(
         handle.contextId,
         BrowserAction.navigate(path),
       );
+      if (actor != null) {
+        await _applyAuth(handle.contextId, actor, phase: 'storage');
+      }
       final envelopes = <Map<String, dynamic>>[];
       for (final cap in captures) {
         final spec = _readSpecOf(cap);
@@ -200,13 +218,7 @@ class BrowserOperations {
         actorId: actor,
       ));
       try {
-        await runtime.execute(
-          handle.contextId,
-          BrowserAction(
-            kind: BrowserActionKind.setAuth,
-            params: <String, dynamic>{'profileId': actor},
-          ),
-        );
+        await _applyAuth(handle.contextId, actor, phase: 'cookies');
         for (final route in routes) {
           final cell = <String, dynamic>{
             'actor': actor,
@@ -219,6 +231,7 @@ class BrowserOperations {
               handle.contextId,
               BrowserAction.navigate(route),
             );
+            await _applyAuth(handle.contextId, actor, phase: 'storage');
             for (final cap in captures) {
               final env =
                   await runtime.read(handle.contextId, _readSpecOf(cap));
@@ -358,18 +371,15 @@ class BrowserOperations {
     ));
     try {
       if (actor != null) {
-        await runtime.execute(
-          handle.contextId,
-          BrowserAction(
-            kind: BrowserActionKind.setAuth,
-            params: <String, dynamic>{'profileId': actor},
-          ),
-        );
+        await _applyAuth(handle.contextId, actor, phase: 'cookies');
       }
       await runtime.execute(
         handle.contextId,
         BrowserAction.navigate(url),
       );
+      if (actor != null) {
+        await _applyAuth(handle.contextId, actor, phase: 'storage');
+      }
 
       final errors = <String>[];
       for (final raw in stepsRaw) {
@@ -478,17 +488,12 @@ class BrowserOperations {
         actorId: actor,
       ));
       try {
-        await runtime.execute(
-          handle.contextId,
-          BrowserAction(
-            kind: BrowserActionKind.setAuth,
-            params: <String, dynamic>{'profileId': actor},
-          ),
-        );
+        await _applyAuth(handle.contextId, actor, phase: 'cookies');
         await runtime.execute(
           handle.contextId,
           BrowserAction.navigate(route),
         );
+        await _applyAuth(handle.contextId, actor, phase: 'storage');
         final captured = <String, dynamic>{};
         for (final cap in captures) {
           final env = await runtime.read(handle.contextId, _readSpecOf(cap));

@@ -154,6 +154,61 @@ void main() {
       expect(engine.executeCalls, 2);
     });
 
+    test('TC-413 phase=cookiesAndHeaders sets cookies/headers, no storage JS',
+        () async {
+      final engine = FakeEngine();
+      final ctx = FakeContextPort();
+      final handle = BrowserContextHandle(
+        contextId: 'ctx-1',
+        engineId: 'fake',
+        spec: const BrowserContextSpec(tenantId: 'makemind_dev'),
+        enginePayload: FakeEnginePayload('p'),
+      );
+      await applyProfileTo(
+        handle: handle,
+        profile: _profile(
+          headers: <String, String>{'X-Trace': 'unit'},
+          localStorage: <String, String>{'k1': 'v1', 'k2': 'v2'},
+        ),
+        engine: engine,
+        contextPort: ctx,
+        phase: AuthApplyPhase.cookiesAndHeaders,
+      );
+      final payload = handle.enginePayload as FakeEnginePayload;
+      expect(payload.cookies, hasLength(1));
+      expect(payload.extraHeaders['X-Trace'], 'unit');
+      // No evalJs on about:blank — storage is deferred to the storage phase.
+      expect(engine.executeCalls, 0);
+    });
+
+    test('TC-414 phase=storage seeds storage only, no cookies/headers',
+        () async {
+      final engine = FakeEngine();
+      final ctx = FakeContextPort();
+      final handle = BrowserContextHandle(
+        contextId: 'ctx-1',
+        engineId: 'fake',
+        spec: const BrowserContextSpec(tenantId: 'makemind_dev'),
+        enginePayload: FakeEnginePayload('p'),
+      );
+      await applyProfileTo(
+        handle: handle,
+        profile: _profile(
+          headers: <String, String>{'X-Trace': 'unit'},
+          localStorage: <String, String>{'k1': 'v1', 'k2': 'v2'},
+        ),
+        engine: engine,
+        contextPort: ctx,
+        phase: AuthApplyPhase.storage,
+      );
+      final payload = handle.enginePayload as FakeEnginePayload;
+      // Cookies/headers already applied in the pre-navigate phase — not here.
+      expect(payload.cookies, isEmpty);
+      expect(payload.extraHeaders, isEmpty);
+      // Two localStorage entries seeded post-navigate.
+      expect(engine.executeCalls, 2);
+    });
+
     test('TC-412 applyProfileTo seeds Firebase IndexedDB entry', () async {
       final engine = FakeEngine();
       final ctx = FakeContextPort();
