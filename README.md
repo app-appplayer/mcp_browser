@@ -15,18 +15,50 @@ Universal Web Automation Backbone for MCP. Drives headless browsers directly thr
 
 ## Quick Start
 
+Register an engine, build a runtime, acquire a context, then act on it and read
+it back. The engine here is Chrome over the DevTools Protocol.
+
 ```dart
+import 'dart:io';
+
 import 'package:mcp_browser/mcp_browser.dart';
 
-final engine = await BrowserEngineRegistry.acquire('chrome');
-final context = await engine.createContext();
-final page = await context.newPage();
+Future<void> main() async {
+  // One CDP connection shared by the engine and its context port.
+  final connection = CdpConnection();
+  final engines = EngineRegistry()
+    ..register('chrome',
+        engine: CdpEngine(connection: connection),
+        context: CdpContextPort(connection: connection));
+  final policy = PolicyEngine.defaults();
+  final runtime = BrowserRuntime(
+    engines: engines,
+    contexts: ContextRegistry(engines: engines, policy: policy),
+    policy: policy,
+    audit: AuditTrail(sink: InMemoryAuditSink(), bufferSize: 100),
+  );
 
-await page.navigate(Uri.parse('https://example.com'));
-final title = await page.evaluate('document.title');
-
-await context.dispose();
+  try {
+    final handle = await runtime.contexts
+        .acquire(const BrowserContextSpec(tenantId: 'demo'));
+    await runtime.execute(
+        handle.contextId, BrowserAction.navigate('https://example.com'));
+    final text = await runtime.read(handle.contextId, BrowserReadSpec.text());
+    final title = await runtime.execute(
+        handle.contextId, BrowserAction.evalJs('document.title'));
+    // `output` is structured; `evalJs` puts the script's value under `result`.
+    stdout.writeln('${title.output?['result']}: ${text.body}');
+  } finally {
+    await connection.close();
+  }
+}
 ```
+
+## Learn more
+
+- **Samples** — runnable examples: [github.com/makemind-academy](https://github.com/makemind-academy)
+- **Lessons** — step-by-step courses: [academy.makemind.dev](https://academy.makemind.dev)
+- **Magazine** — articles and case studies: [makemind.dev](https://makemind.dev)
 
 ## Support
 

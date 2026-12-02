@@ -1,3 +1,12 @@
+## [0.1.4] - 2026-12-02
+
+### Fixed
+- README Quick Start uses the published API — `EngineRegistry` with `CdpEngine` / `CdpContextPort`, `BrowserRuntime`, `contexts.acquire`, `execute(BrowserAction…)` and `read(BrowserReadSpec…)`. It reads an `evalJs` value from `output['result']`. The `BrowserEngineRegistry.acquire` / `newPage` it showed do not exist.
+- README links to samples, lessons and the magazine.
+
+### Changed
+- `mcp_bundle` floor raised to `^0.4.16` (expression integer literals are integers).
+
 ## [0.1.3] - 2026-07-02 - session sources: persistent profile + CDP attach
 
 ### Added
